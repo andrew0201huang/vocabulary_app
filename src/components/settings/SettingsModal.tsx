@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Settings, ShieldCheck, Volume2, Gauge, ShieldAlert, Check, Play, Headphones, ChevronDown, ChevronUp } from 'lucide-react';
+import { Settings, ShieldCheck, Volume2, Gauge, ShieldAlert, Check, Play, Headphones, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { AppSettings, VoiceSpeechEngine } from '../../types/vocabulary';
 import { useSpeech } from '../../hooks/useSpeech';
@@ -20,8 +20,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetAllData,
 }) => {
   const [googleClientId, setGoogleClientId] = useState(settings.googleClientId || '');
-  // 語音拼讀設定 UI 已隱藏，值從 settings 直接穿透至 handleSave
-  const openaiApiKey = settings.openaiApiKey || '';
+  const [geminiApiKey, setGeminiApiKey] = useState(settings.geminiApiKey || '');
+  const [openaiApiKey, setOpenaiApiKey] = useState(settings.openaiApiKey || '');
   const googleSpeechApiKey = settings.googleSpeechApiKey || '';
   const voiceSpeechEngine: VoiceSpeechEngine = settings.voiceSpeechEngine || 'browser';
   const [speechRate, setSpeechRate] = useState(settings.speechRate || 0.95);
@@ -56,6 +56,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
     onSaveSettings({
       googleClientId: googleClientId.trim(),
+      geminiApiKey: geminiApiKey.trim(),
       openaiApiKey: openaiApiKey.trim(),
       googleSpeechApiKey: googleSpeechApiKey.trim(),
       voiceSpeechEngine,
@@ -305,7 +306,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* Section 4: Voice Speech Engine — 語音拼讀引擎設定已暫時隱藏 */}
+        {/* Section 4: AI Example Sentence Generation */}
+        <div className="p-4 rounded-2xl border bg-white border-slate-200 shadow-sm flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <span>例句填空模式：AI 短例句生成設定（選填）</span>
+            </label>
+            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+              geminiApiKey.trim() || openaiApiKey.trim()
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-slate-100 text-slate-500 border-slate-200'
+            }`}>
+              {geminiApiKey.trim() ? 'Gemini 已啟用' : openaiApiKey.trim() ? 'OpenAI 已啟用' : '僅用免費搜尋'}
+            </span>
+          </div>
+
+          <div className="text-[11px] text-slate-500 leading-relaxed">
+            未填寫時會自動使用<strong>免費公開例句庫（Tatoeba + Free Dictionary）</strong>。
+            若填入 Gemini 或 OpenAI API Key，則會優先用 AI 為缺少例句的單字生成<strong>完全原形、語境自然的短例句與繁中翻譯</strong>（僅儲存在您的本機瀏覽器）。
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                Google Gemini API Key（推薦，免費額度高）
+              </label>
+              <input
+                type="password"
+                value={geminiApiKey}
+                onChange={(e) => setGeminiApiKey(e.target.value)}
+                placeholder="AIzaSy..."
+                className="w-full px-3 py-1.5 rounded-lg border text-xs font-mono focus:outline-none focus:border-indigo-500"
+                style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+              />
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                OpenAI API Key（備用，gpt-4o-mini）
+              </label>
+              <input
+                type="password"
+                value={openaiApiKey}
+                onChange={(e) => setOpenaiApiKey(e.target.value)}
+                placeholder="sk-..."
+                className="w-full px-3 py-1.5 rounded-lg border text-xs font-mono focus:outline-none focus:border-indigo-500"
+                style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+              />
+            </div>
+          </div>
+        </div>
 
         {/* Section 5: Google Cloud Authorization (Clean / Hidden by default) */}
         <div className="p-4 rounded-2xl border bg-white border-slate-200 shadow-sm flex flex-col gap-2.5">

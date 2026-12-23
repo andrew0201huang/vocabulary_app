@@ -2,6 +2,8 @@ export type FamiliarityLevel = 'new' | 'struggling' | 'learning' | 'familiar' | 
 
 export type InputMode = 'keyboard' | 'handwriting' | 'voice';
 
+export type QuestionMode = 'standard' | 'cloze';
+
 export interface WordItem {
   id: string;
   word: string;               // English word (lowercase trimmed)
@@ -40,6 +42,7 @@ export interface RoundConfig {
   challengeTitle?: string;     // Challenge mode: shown in the result screen
   challengeSlowMs?: number;    // Challenge mode: speed threshold for scoring
   onlineChallengeId?: string;  // Online challenge code (e.g. K7Q2XM) for cloud leaderboard score upload
+  questionMode?: QuestionMode; // 'standard' = listening/word spelling, 'cloze' = example sentence fill-in-the-blank
   inputMode: InputMode;
   autoPlayAudio: boolean;
   showPhoneticHint: boolean;
@@ -82,7 +85,8 @@ export type PronunciationSource = 'natural' | 'browser';
 
 export interface AppSettings {
   googleClientId: string;
-  openaiApiKey: string;            // OpenAI Whisper API key
+  openaiApiKey: string;            // OpenAI API key (Whisper / AI example sentences)
+  geminiApiKey?: string;           // Google Gemini API key (AI example sentences)
   googleSpeechApiKey: string;      // Google Cloud Speech-to-Text API key
   voiceSpeechEngine: VoiceSpeechEngine; // Which offline engine to use ('browser' = legacy)
   pronunciationSource?: PronunciationSource; // 'natural' = high-quality dictionary human MP3 first; 'browser' = Web Speech TTS only
@@ -100,6 +104,7 @@ export interface AppSettings {
   
   defaultRoundWordCount: number;
   defaultInputMode: InputMode;
+  defaultQuestionMode?: QuestionMode;
   autoPlayPronunciation: boolean;
   chineseDelaySeconds: number;     // Default listening delay (tied to slowMs)
   darkMode: boolean;

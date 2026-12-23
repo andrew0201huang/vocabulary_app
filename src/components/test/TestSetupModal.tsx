@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Play, Sparkles, Volume2, Headphones, Filter } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Play, Sparkles, Volume2, Headphones, Filter, FileText, Settings } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { RoundConfig, WordItem } from '../../types/vocabulary';
+import { AppSettings, QuestionMode, RoundConfig, WordItem } from '../../types/vocabulary';
 import { isWordDueForReview } from '../../services/spacedRepetition';
+import { hasAIConfigured, hasUsableExample } from '../../services/exampleSentenceService';
 
 interface TestSetupModalProps {
   isOpen: boolean;
@@ -10,6 +11,8 @@ interface TestSetupModalProps {
   onStartRound: (config: RoundConfig) => void;
   words: WordItem[];
   allTags: string[];
+  settings?: AppSettings;
+  onOpenSettings?: () => void;
 }
 
 export const TestSetupModal: React.FC<TestSetupModalProps> = ({
@@ -18,14 +21,23 @@ export const TestSetupModal: React.FC<TestSetupModalProps> = ({
   onStartRound,
   words,
   allTags,
+  settings,
+  onOpenSettings,
 }) => {
+  const [questionMode, setQuestionMode] = useState<QuestionMode>(settings?.defaultQuestionMode || 'standard');
   const [wordCount, setWordCount] = useState<number>(10);
   const [filterMode, setFilterMode] = useState<RoundConfig['filterMode']>('due');
   const [customTag, setCustomTag] = useState<string>(allTags[0] || '');
   const inputMode = 'keyboard' as const; // 手寫/語音入口暫時隱藏
   const [autoPlayAudio, setAutoPlayAudio] = useState<boolean>(true);
   const [showPhoneticHint, setShowPhoneticHint] = useState<boolean>(false);
-  const [chineseDelaySeconds, setChineseDelaySeconds] = useState<number>(10);
+  const [chineseDelaySeconds, setChineseDelaySeconds] = useState<number>(settings?.chineseDelaySeconds ?? 10);
+
+  useEffect(() => {
+    if (isOpen && settings?.defaultQuestionMode) {
+      setQuestionMode(settings.defaultQuestionMode);
+    }
+  }, [isOpen, settings?.defaultQuestionMode]);
 
   const dueCount = words.filter(isWordDueForReview).length;
   const strugglingCount = words.filter(w => w.familiarity === 'struggling').length;
@@ -35,11 +47,37 @@ export const TestSetupModal: React.FC<TestSetupModalProps> = ({
 
   const getTagCount = (tag: string) => words.filter(w => w.tags.includes(tag)).length;
 
+  // Estimate how many words in current filter already have usable example sentences
+  const scopeExampleStats = useMemo(() => {
+    let scoped = words;
+    if (filterMode === 'due') {
+      scoped = words.filter(isWordDueForReview);
+      if (scoped.length === 0) scoped = words;
+    } else if (filterMode === 'struggling') {
+      scoped = words.filter(w => w.familiarity === 'struggling');
+      if (scoped.length === 0) scoped = words;
+    } else if (filterMode === 'new') {
+      scoped = words.filter(w => w.familiarity === 'new');
+      if (scoped.length === 0) scoped = words;
+    } else if (filterMode === 'elementary') {
+      scoped = words.filter(w => w.tags.includes('國小必備'));
+    } else if (filterMode === 'junior_high') {
+      scoped = words.filter(w => w.tags.includes('國中核心'));
+    } else if (filterMode === 'custom_tag' && customTag) {
+      scoped = words.filter(w => w.tags.includes(customTag));
+    }
+    const ready = scoped.filter(hasUsableExample).length;
+    return { total: scoped.length, ready, missing: scoped.length - ready };
+  }, [words, filterMode, customTag]);
+
+  const aiEnabled = hasAIConfigured(settings);
+
   const handleStart = () => {
     onStartRound({
       wordCount,
       filterMode,
       customTag: filterMode === 'custom_tag' ? customTag : undefined,
+      questionMode,
       inputMode,
       autoPlayAudio,
       showPhoneticHint,
@@ -81,6 +119,105 @@ export const TestSetupModal: React.FC<TestSetupModalProps> = ({
       maxWidth="lg"
     >
       <div className="flex flex-col gap-5">
+
+        {/* 0. 題目模式切換 */}
+        <div>
+          <div className="text-xs font-semibold flex items-center gap-1.5 mb-2.5"
+            style={{ color: 'var(--text-2)' }}>
+            <FileText className="w-3.5 h-3.5" />
+            題目模式
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setQuestionMode('standard')}
+              className="p-3 rounded-xl border text-left flex flex-col gap-1 transition-all"
+              style={questionMode === 'standard' ? {
+                borderColor: 'var(--accent)',
+                borderWidth: '1.5px',
+                backgroundColor: 'var(--accent-dim)',
+                color: 'var(--text-1)',
+              } : {
+                borderColor: 'var(--border)',
+                borderWidth: '1px',
+                backgroundColor: 'var(--surface)',
+                color: 'var(--text-2)',
+              }}
+            >
+              <div className="font-semibold text-sm flex items-center gap-1.5">
+                <Headphones className="w-4 h-4" style={{ color: questionMode === 'standard' ? 'var(--accent)' : 'var(--text-3)' }} />
+                聽音拼寫
+              </div>
+              <div className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+                播放單字發音，直接拼出目標單字
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setQuestionMode('cloze')}
+              className="p-3 rounded-xl border text-left flex flex-col gap-1 transition-all"
+              style={questionMode === 'cloze' ? {
+                borderColor: '#059669',
+                borderWidth: '1.5px',
+                backgroundColor: 'rgba(5,150,105,0.06)',
+                color: '#065f46',
+              } : {
+                borderColor: 'var(--border)',
+                borderWidth: '1px',
+                backgroundColor: 'var(--surface)',
+                color: 'var(--text-2)',
+              }}
+            >
+              <div className="font-semibold text-sm flex items-center gap-1.5">
+                <FileText className="w-4 h-4" style={{ color: questionMode === 'cloze' ? '#059669' : 'var(--text-3)' }} />
+                例句填空
+              </div>
+              <div className="text-[11px]" style={{ color: questionMode === 'cloze' ? '#047857' : 'var(--text-3)' }}>
+                顯示挖空短例句並唸出整句，填入目標字
+              </div>
+            </button>
+          </div>
+
+          {questionMode === 'cloze' && (
+            <div className="mt-2.5 p-3 rounded-xl border text-xs flex flex-col gap-1.5"
+              style={{ backgroundColor: 'rgba(5,150,105,0.05)', borderColor: 'rgba(5,150,105,0.25)', color: 'var(--text-2)' }}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span>
+                  目前範圍已有例句：<strong className="text-emerald-700 font-mono">{scopeExampleStats.ready} / {scopeExampleStats.total}</strong>
+                  {scopeExampleStats.missing > 0 && (
+                    <span className="text-slate-500">（缺例句開局自動補齊）</span>
+                  )}
+                </span>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                  aiEnabled
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : 'bg-white text-slate-600 border-slate-200'
+                }`}>
+                  {aiEnabled
+                    ? `✨ ${settings?.geminiApiKey?.trim() ? 'Gemini AI' : 'OpenAI'} + 免費搜尋`
+                    : '🔍 免費例句庫搜尋'}
+                </span>
+              </div>
+              {!aiEnabled && onOpenSettings && (
+                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                  <span>開局會用免費 Tatoeba / 字典補齊；填 AI Key 可升級原形造句</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenSettings();
+                    }}
+                    className="inline-flex items-center gap-1 text-indigo-600 hover:underline font-semibold shrink-0 ml-2"
+                  >
+                    <Settings className="w-3 h-3" />
+                    設定 AI Key
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* 1. 測驗範圍 */}
         <div>
@@ -198,7 +335,7 @@ export const TestSetupModal: React.FC<TestSetupModalProps> = ({
           <label className="flex items-center justify-between cursor-pointer">
             <span className="text-sm flex items-center gap-2" style={{ color: 'var(--text-1)' }}>
               <Volume2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-              出題自動播放英文發音
+              {questionMode === 'cloze' ? '出題自動朗讀整句英文例句' : '出題自動播放英文發音'}
             </span>
             <input
               type="checkbox"

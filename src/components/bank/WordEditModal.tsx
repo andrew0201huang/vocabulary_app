@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { PlusCircle, Edit3, Volume2 } from 'lucide-react';
+import { PlusCircle, Edit3, Volume2, Sparkles, Loader2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { WordItem } from '../../types/vocabulary';
+import { AppSettings, WordItem } from '../../types/vocabulary';
 import { useSpeech } from '../../hooks/useSpeech';
+import { generateOrSearchSingleExample, hasAIConfigured } from '../../services/exampleSentenceService';
 
 interface WordEditModalProps {
   isOpen: boolean;
   onClose: () => void;
   wordToEdit?: WordItem | null;
+  settings?: AppSettings;
   onSaveWord: (wordData: {
     word: string;
     translation: string;
@@ -23,6 +25,7 @@ export const WordEditModal: React.FC<WordEditModalProps> = ({
   isOpen,
   onClose,
   wordToEdit,
+  settings,
   onSaveWord,
 }) => {
   const [word, setWord] = useState('');
@@ -32,8 +35,35 @@ export const WordEditModal: React.FC<WordEditModalProps> = ({
   const [exampleEn, setExampleEn] = useState('');
   const [exampleZh, setExampleZh] = useState('');
   const [tagsInput, setTagsInput] = useState('');
+  const [isGeneratingExample, setIsGeneratingExample] = useState(false);
+  const [exampleNotice, setExampleNotice] = useState<string | null>(null);
 
-  const { speak } = useSpeech();
+  const { speak } = useSpeech(settings);
+
+  const handleGenerateExample = async () => {
+    if (!word.trim()) return;
+    setIsGeneratingExample(true);
+    setExampleNotice(null);
+    try {
+      const res = await generateOrSearchSingleExample(word.trim(), translation.trim(), pos.trim() || undefined, settings);
+      if (res) {
+        setExampleEn(res.exampleEn);
+        if (res.exampleZh) setExampleZh(res.exampleZh);
+        const srcLabel =
+          res.source === 'ai_gemini' ? 'Gemini AI 生成'
+          : res.source === 'ai_openai' ? 'OpenAI 生成'
+          : res.source === 'tatoeba' ? 'Tatoeba 語料庫搜尋'
+          : 'Free Dictionary 搜尋';
+        setExampleNotice(`已透過 ${srcLabel} 填入例句`);
+      } else {
+        setExampleNotice('查無合適短例句，可手動輸入或在設定中填入 AI Key');
+      }
+    } catch {
+      setExampleNotice('搜尋／生成例句失敗，請稍後重試');
+    } finally {
+      setIsGeneratingExample(false);
+    }
+  };
 
   useEffect(() => {
     if (wordToEdit) {
@@ -163,16 +193,47 @@ export const WordEditModal: React.FC<WordEditModalProps> = ({
 
         {/* Example Sentence EN */}
         <div>
-          <label className="text-xs font-bold text-slate-400 block mb-1">
-            英文例句 (Example Sentence)
-          </label>
-          <input
-            type="text"
-            value={exampleEn}
-            onChange={(e) => setExampleEn(e.target.value)}
-            placeholder="例如：Build your vocabulary step by step."
-            className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 text-sm focus:outline-none focus:border-indigo-500"
-          />
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs font-bold text-slate-400">
+              英文例句 (Example Sentence)
+            </label>
+            <button
+              type="button"
+              onClick={handleGenerateExample}
+              disabled={!word.trim() || isGeneratingExample}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-500 disabled:opacity-40 text-[11px] font-semibold transition-colors"
+              title={hasAIConfigured(settings) ? '使用 AI 或免費例句庫產生短例句' : '從免費例句庫搜尋短例句'}
+            >
+              {isGeneratingExample ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Sparkles className="w-3 h-3" />
+              )}
+              <span>{isGeneratingExample ? '處理中...' : hasAIConfigured(settings) ? 'AI / 搜尋例句' : '自動搜尋例句'}</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={exampleEn}
+              onChange={(e) => setExampleEn(e.target.value)}
+              placeholder="例如：Build your vocabulary step by step."
+              className="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 text-sm focus:outline-none focus:border-indigo-500"
+            />
+            {exampleEn.trim() && (
+              <button
+                type="button"
+                onClick={() => speak(exampleEn.trim())}
+                className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-400 transition-colors shrink-0"
+                title="試聽整句發音"
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          {exampleNotice && (
+            <p className="text-[11px] text-emerald-500 mt-1">{exampleNotice}</p>
+          )}
         </div>
 
         {/* Example Sentence ZH */}

@@ -1,6 +1,6 @@
 import React from 'react';
-import { Play, Clock, RotateCcw, BookOpen } from 'lucide-react';
-import { WordItem, RoundSummary, AppSettings, RoundConfig } from '../../types/vocabulary';
+import { Play, Clock, RotateCcw, BookOpen, Headphones, FileText } from 'lucide-react';
+import { WordItem, RoundSummary, AppSettings, RoundConfig, QuestionMode } from '../../types/vocabulary';
 import { formatSeconds, formatRelativeTime } from '../../utils/timeUtils';
 import { isWordDueForReview } from '../../services/spacedRepetition';
 
@@ -11,6 +11,7 @@ interface TestDashboardProps {
   onOpenSetupModal: () => void;
   onQuickStart: (config: RoundConfig) => void;
   onGoToBank: () => void;
+  onQuestionModeChange?: (mode: QuestionMode) => void;
 }
 
 export const TestDashboard: React.FC<TestDashboardProps> = ({
@@ -19,14 +20,17 @@ export const TestDashboard: React.FC<TestDashboardProps> = ({
   settings,
   onOpenSetupModal,
   onQuickStart,
+  onQuestionModeChange,
 }) => {
-  const dueWords       = words.filter(isWordDueForReview);
+  const dueWords        = words.filter(isWordDueForReview);
   const strugglingWords = words.filter(w => w.familiarity === 'struggling');
-  const latestRound    = roundHistory[0];
+  const latestRound     = roundHistory[0];
+  const questionMode: QuestionMode = settings.defaultQuestionMode || 'standard';
 
   const defaultConfig = (override: Partial<RoundConfig>): RoundConfig => ({
     wordCount: 15,
     filterMode: 'all',
+    questionMode,
     inputMode: settings.defaultInputMode || 'keyboard',
     autoPlayAudio: true,
     showPhoneticHint: false,
@@ -140,11 +144,50 @@ export const TestDashboard: React.FC<TestDashboardProps> = ({
 
       {/* Mode picker */}
       <div>
-        <div
-          className="text-xs font-medium mb-3"
-          style={{ color: 'var(--text-3)' }}
-        >
-          快速開始
+        <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+          <div
+            className="text-xs font-medium"
+            style={{ color: 'var(--text-3)' }}
+          >
+            快速開始
+          </div>
+
+          {/* Quick Question Mode Switcher */}
+          {onQuestionModeChange && (
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg border text-xs"
+              style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+            >
+              <button
+                type="button"
+                onClick={() => onQuestionModeChange('standard')}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-all"
+                style={questionMode === 'standard' ? {
+                  background: 'var(--accent)',
+                  color: '#fff',
+                } : {
+                  color: 'var(--text-2)',
+                }}
+              >
+                <Headphones className="w-3.5 h-3.5" />
+                <span>聽音拼寫</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onQuestionModeChange('cloze')}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-all"
+                style={questionMode === 'cloze' ? {
+                  background: '#059669',
+                  color: '#fff',
+                } : {
+                  color: 'var(--text-2)',
+                }}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>例句填空</span>
+              </button>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {modes.map(mode => (

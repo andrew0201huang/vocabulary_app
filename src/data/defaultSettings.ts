@@ -7,6 +7,7 @@ const ENV_CLIENT_ID = (typeof import.meta !== 'undefined' && import.meta.env?.VI
 export const DEFAULT_SETTINGS: AppSettings = {
   googleClientId: ENV_CLIENT_ID,
   openaiApiKey: '',
+  geminiApiKey: '',
   googleSpeechApiKey: '',
   voiceSpeechEngine: 'browser',
   pronunciationSource: 'natural',
@@ -21,6 +22,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   defaultRoundWordCount: 10,
   defaultInputMode: 'keyboard',
+  defaultQuestionMode: 'standard',
   autoPlayPronunciation: true,
   chineseDelaySeconds: 10, // 預設以生疏重測時間作為聽音延遲
   darkMode: true,

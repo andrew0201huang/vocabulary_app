@@ -250,10 +250,30 @@ export const App: React.FC = () => {
   // Start Test Round Handlers
   const handleStartRound = (config: RoundConfig) => {
     speechService.unlockIOSAudio();
+    if (config.questionMode && !config.onlineChallengeId) {
+      updateSettings({ defaultQuestionMode: config.questionMode });
+    }
     setRoundConfig(config);
     setIsTestingActive(true);
     setLastRoundSummary(null);
     setLastChallenge(null);
+  };
+
+  const handleWordsEnriched = (enriched: Map<string, { exampleEn: string; exampleZh: string }>) => {
+    if (enriched.size === 0) return;
+    const now = new Date().toISOString();
+    const latest = storageService.getWords();
+    const updated = latest.map(w => {
+      const patch = enriched.get(w.id);
+      if (!patch) return w;
+      return {
+        ...w,
+        exampleEn: patch.exampleEn || w.exampleEn,
+        exampleZh: patch.exampleZh || w.exampleZh,
+        updatedAt: now,
+      };
+    });
+    replaceAllWords(updated);
   };
 
   const handleFinishRound = async (summary: RoundSummary, updatedWords: WordItem[]) => {
@@ -313,6 +333,7 @@ export const App: React.FC = () => {
     setRoundConfig({
       wordCount: strugglingWords.length,
       filterMode: 'struggling',
+      questionMode: roundConfig?.questionMode || settings.defaultQuestionMode || 'standard',
       inputMode: settings.defaultInputMode || 'keyboard',
       autoPlayAudio: true,
       showPhoneticHint: false,
@@ -438,6 +459,7 @@ export const App: React.FC = () => {
                 allWords={words}
                 settings={settings}
                 onFinishRound={handleFinishRound}
+                onWordsEnriched={handleWordsEnriched}
                 onExit={handleExitTesting}
               />
             ) : lastRoundSummary ? (
@@ -468,6 +490,7 @@ export const App: React.FC = () => {
                 onOpenSetupModal={() => setIsSetupModalOpen(true)}
                 onQuickStart={handleStartRound}
                 onGoToBank={() => setActiveTab('bank')}
+                onQuestionModeChange={(mode) => updateSettings({ defaultQuestionMode: mode })}
               />
             )}
           </>
@@ -739,6 +762,8 @@ export const App: React.FC = () => {
         onStartRound={handleStartRound}
         words={words}
         allTags={stats.allTags}
+        settings={settings}
+        onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       <BatchAddModal
@@ -776,6 +801,7 @@ export const App: React.FC = () => {
           setWordToEdit(null);
         }}
         wordToEdit={wordToEdit}
+        settings={settings}
         onSaveWord={(wordData) => {
           if (wordToEdit) {
             updateWord(wordToEdit.id, wordData);

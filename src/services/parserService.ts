@@ -182,7 +182,7 @@ function hasChinese(s: string): boolean {
  * Translate a single English word to Traditional Chinese.
  * Uses MyMemory (free, CORS-enabled). Falls back gracefully.
  */
-async function translateToZH(word: string): Promise<string> {
+export async function translateToZH(word: string): Promise<string> {
   const encoded = encodeURIComponent(word);
 
   // MyMemory — free, CORS-enabled, 1000 words/day (no email) / 10000 with email
